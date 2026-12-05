@@ -13,10 +13,11 @@ export async function predict(file, modality) {
   return res.json();
 }
 
-export async function explain(file, modality) {
+export async function explain(file, modality, sessionId) {
   const form = new FormData();
   form.append("file", file);
   form.append("modality", modality);
+  if (sessionId) form.append("session_id", sessionId);
 
   const res = await fetch(`${API_BASE}/api/explain`, { method: "POST", body: form });
   if (!res.ok) {
@@ -26,10 +27,11 @@ export async function explain(file, modality) {
   return res.json();
 }
 
-export async function localize(file, modality) {
+export async function localize(file, modality, sessionId) {
   const form = new FormData();
   form.append("file", file);
   form.append("modality", modality);
+  if (sessionId) form.append("session_id", sessionId);
 
   const res = await fetch(`${API_BASE}/api/localize`, { method: "POST", body: form });
   if (!res.ok) {

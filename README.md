@@ -257,6 +257,20 @@ raw confidence). CT's calibration fix also made its own flagged class (malignant
 *more* overconfident even as the model's overall ECE improved — a concrete example of why a
 model-wide calibration number can hide a regression in the subgroup that matters most.
 
+Phase 4 (evidence-grounded LLM chat) is done: `common/evidence.py` builds the chat LLM's
+system prompt entirely from real, machine-read evidence instead of hand-typed prose — each
+modality's real test accuracy/AUROC/per-class precision-recall-specificity and calibration
+(straight from `weights/<name>_metadata.json`), the current prediction's full probability
+distribution and calibrated confidence/uncertainty flag, and — when the user has run the
+"Analyze" button's Grad-CAM/U-Net steps — the Grad-CAM target class and U-Net lesion-area
+fraction for that same session. `ChatSession.attach_explain()`/`attach_localize()` fold those
+results into an already-open chat session's evidence (`POST /api/explain` and
+`POST /api/localize` now accept the `session_id` `/api/predict` returned), and the system
+prompt explicitly instructs the model to ground every claim in that evidence or say it
+doesn't know, rather than guess. See [docs/EVIDENCE_GROUNDING_NOTES.md](docs/EVIDENCE_GROUNDING_NOTES.md)
+for the exact system prompt this produces on a real prediction, verified in-process against
+the real FastAPI app.
+
 ## Status / Roadmap
 
 - [x] M0: Repo scaffold, LICENSE, README, GitHub setup

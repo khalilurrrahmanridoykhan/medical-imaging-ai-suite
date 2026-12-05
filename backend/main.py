@@ -3,13 +3,17 @@ chat over the 5 trained modality models.
 
 Four endpoints:
   POST /api/predict   multipart file + modality -> {session_id, label, confidence}
-  POST /api/explain    multipart file + modality -> {label, heatmap_overlay_data_url, ...}
-  POST /api/localize   multipart file + modality -> {mask_overlay_data_url, ...}
+  POST /api/explain    multipart file + modality + session_id? -> {label, heatmap_overlay_data_url, ...}
+  POST /api/localize   multipart file + modality + session_id? -> {mask_overlay_data_url, ...}
   POST /api/chat       multipart {session_id?, question, image?} -> {session_id, answer}
 
 Sessions are an in-memory dict (fine for a single-process demo; a
-restart drops them). The LLM only ever sees the structured prediction,
-never the raw file, same contract as chat.assistant.ChatSession.
+restart drops them). The LLM only ever sees the structured prediction
+and derived evidence, never the raw file, same contract as
+chat.assistant.ChatSession. When explain/localize are called with the
+session_id /api/predict returned, their results are folded into that
+session's evidence (roadmap Phase 4) so later chat answers can ground on
+them too, not just the original prediction.
 """
 
 import shutil
@@ -82,7 +86,11 @@ async def predict(file: UploadFile = File(...), modality: str = Form(...)):
 
 
 @app.post("/api/explain")
-async def explain(file: UploadFile = File(...), modality: str = Form(...)):
+async def explain(
+    file: UploadFile = File(...),
+    modality: str = Form(...),
+    session_id: str | None = Form(None),
+):
     register_all()
     if modality not in EXPLAIN_REGISTRY:
         raise HTTPException(
@@ -103,6 +111,9 @@ async def explain(file: UploadFile = File(...), modality: str = Form(...)):
         raise HTTPException(500, f"Explain failed: {exc}") from exc
 
     overlay_b64 = result.pop("heatmap_overlay_png_base64")
+    session = SESSIONS.get(session_id) if session_id else None
+    if session is not None:
+        session.attach_explain(result)
     return {
         "modality": modality,
         "heatmap_overlay_data_url": f"data:image/png;base64,{overlay_b64}",
@@ -111,7 +122,11 @@ async def explain(file: UploadFile = File(...), modality: str = Form(...)):
 
 
 @app.post("/api/localize")
-async def localize(file: UploadFile = File(...), modality: str = Form(...)):
+async def localize(
+    file: UploadFile = File(...),
+    modality: str = Form(...),
+    session_id: str | None = Form(None),
+):
     register_all()
     if modality not in LOCALIZE_REGISTRY:
         raise HTTPException(
@@ -134,6 +149,9 @@ async def localize(file: UploadFile = File(...), modality: str = Form(...)):
         raise HTTPException(500, f"Localize failed: {exc}") from exc
 
     overlay_b64 = result.pop("mask_overlay_png_base64")
+    session = SESSIONS.get(session_id) if session_id else None
+    if session is not None:
+        session.attach_localize(result)
     return {
         "modality": modality,
         "mask_overlay_data_url": f"data:image/png;base64,{overlay_b64}",

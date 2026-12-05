@@ -14,6 +14,8 @@ def test_chat_session_asks_and_tracks_history(monkeypatch, tmp_path):
 
     session = ChatSession("xray", str(dummy_input))
     assert session.prediction == {"label": "PNEUMONIA", "confidence": 0.93}
+    assert "EVIDENCE" in session.history[0]["content"]
+    assert "PNEUMONIA" in session.history[0]["content"]
 
     answer = session.ask("What does this mean?")
 
@@ -64,3 +66,51 @@ def test_chat_requires_both_prediction_arguments():
         assert False, "expected ValueError"
     except ValueError:
         pass
+
+
+def test_attach_explain_folds_new_evidence_into_system_prompt(monkeypatch, tmp_path):
+    MODALITY_REGISTRY.clear()
+    MODALITY_REGISTRY["xray"] = lambda path: {"label": "PNEUMONIA", "confidence": 0.93}
+    monkeypatch.setattr("chat.assistant.register_all", lambda: None)
+
+    dummy_input = tmp_path / "sample.png"
+    dummy_input.write_text("fake")
+    session = ChatSession("xray", str(dummy_input))
+    assert "Visual explanation" not in session.history[0]["content"]
+
+    session.attach_explain({"target_class": "PNEUMONIA", "limitation": "Grad-CAM caveat."})
+
+    assert "Visual explanation" in session.history[0]["content"]
+    assert "Grad-CAM caveat." in session.history[0]["content"]
+
+
+def test_attach_localize_folds_new_evidence_into_system_prompt(monkeypatch, tmp_path):
+    MODALITY_REGISTRY.clear()
+    MODALITY_REGISTRY["xray"] = lambda path: {"label": "PNEUMONIA", "confidence": 0.93}
+    monkeypatch.setattr("chat.assistant.register_all", lambda: None)
+
+    dummy_input = tmp_path / "sample.png"
+    dummy_input.write_text("fake")
+    session = ChatSession("xray", str(dummy_input))
+
+    session.attach_localize({"lesion_area_fraction": 0.1, "limitation": "U-Net caveat."})
+
+    assert "Lesion localization" in session.history[0]["content"]
+    assert "U-Net caveat." in session.history[0]["content"]
+
+
+def test_uncertainty_flag_adds_early_warning_instruction(monkeypatch, tmp_path):
+    MODALITY_REGISTRY.clear()
+    MODALITY_REGISTRY["xray"] = lambda path: {
+        "label": "NORMAL",
+        "confidence": 0.96,
+        "calibrated_confidence": 0.9,
+        "uncertainty_flag": "review_needed",
+    }
+    monkeypatch.setattr("chat.assistant.register_all", lambda: None)
+
+    dummy_input = tmp_path / "sample.png"
+    dummy_input.write_text("fake")
+    session = ChatSession("xray", str(dummy_input))
+
+    assert "flag to the user early" in session.history[0]["content"]

@@ -176,7 +176,7 @@ export default function App() {
       let explainError = "";
       if (explainModalities.includes(mod)) {
         try {
-          const exp = await explain(image, mod);
+          const exp = await explain(image, mod, pred.session_id);
           overlayUrl = exp.heatmap_overlay_data_url;
         } catch (err) {
           explainError = err.message;
@@ -187,7 +187,7 @@ export default function App() {
       let localizeError = "";
       if (localizeModalities.includes(mod)) {
         try {
-          const loc = await localize(image, mod);
+          const loc = await localize(image, mod, pred.session_id);
           maskOverlayUrl = loc.mask_overlay_data_url;
         } catch (err) {
           localizeError = err.message;
@@ -392,7 +392,8 @@ export default function App() {
                   )}
                   <p className="prediction-caption">
                     Research/portfolio model, not validated for real diagnosis. Ask a question
-                    below to discuss this result.
+                    below — answers are grounded in this model's real test metrics and this
+                    result's confidence/calibration data, not guesses.
                   </p>
                 </div>
               </div>
