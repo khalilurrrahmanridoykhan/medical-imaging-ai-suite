@@ -7,9 +7,9 @@ here as each modality's model lands (see README roadmap, phases M1-M5).
 
 A modality additionally appears in EXPLAIN_REGISTRY once it has a visual
 attribution method wired up (Phase 1 of the reliability roadmap): Grad-CAM
-for the three ResNet18 image modalities so far. CT (3-D volume) and ECG
-(1-D signal) are deliberately absent until they get their own attribution
-method instead of a forced, inapplicable Grad-CAM.
+for the three ResNet18 image modalities, and Integrated Gradients for CT
+(3-D volume) and ECG (1-D signal), which have no 2-D conv grid for
+Grad-CAM's hook (see explainability/integrated_gradients.py).
 
 A modality appears in LOCALIZE_REGISTRY once it has a lesion-mask/bbox
 localization model (Phase 2): ultrasound's BUSI U-Net so far, since BUSI

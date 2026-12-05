@@ -219,17 +219,19 @@ matrix via `python -m scripts.baseline_report`. Each `train.py` now also seeds i
 version into `metadata.json`; `predict()` additively returns `probabilities` and `model_version`
 alongside `label`/`confidence`.
 
-Phase 1 (visual explainability) is also done for the three ResNet18 image modalities
-(X-Ray, MRI, Ultrasound): `explainability/grad_cam.py` implements Grad-CAM, exposed as
-`explain(path)` in each of those modalities' `infer.py`, `python -m router.explain`, and
+Phase 1 (visual explainability) is done for all five modalities: `explainability/grad_cam.py`
+implements Grad-CAM for the three ResNet18 image modalities (X-Ray, MRI, Ultrasound), and
+`explainability/integrated_gradients.py` implements Integrated Gradients for CT (3-D volume)
+and ECG (1-D signal), which have no 2-D conv grid for Grad-CAM's hook. Both are exposed as
+`explain(path)` in each modality's `infer.py`, `python -m router.explain`, and
 `POST /api/explain` (the React chat UI's "Analyze" button next to an attached image calls
-this). CT (3-D volume) and ECG (1-D signal) are deliberately excluded — a 2-D Grad-CAM
-isn't a faithful method for either; they need 3-D/slice-wise and Integrated-Gradients/
-occlusion attribution respectively, left for later. See
-[docs/EXPLAINABILITY_NOTES.md](docs/EXPLAINABILITY_NOTES.md) for a qualitative review on
-real test samples, including a real finding worth flagging: the X-Ray model's heatmaps
-landed on non-lung regions in both samples reviewed, while MRI and Ultrasound localized
-well onto real lesions.
+this, data-driven off `/api/health`'s `explain_modalities` list — no frontend change was
+needed to add CT/ECG). See [docs/EXPLAINABILITY_NOTES.md](docs/EXPLAINABILITY_NOTES.md) for
+a qualitative review on real test samples, including real findings worth flagging: the
+X-Ray model's heatmaps landed on non-lung regions in both samples reviewed, and a real CT
+malignant test sample was both misclassified (as benign, at 100% raw confidence) *and*
+mis-attributed (the Integrated Gradients map missed the visible nodule) — while MRI,
+Ultrasound, and ECG localized/attributed sensibly on the samples reviewed.
 
 Phase 2 (anatomical localization/segmentation) is done for ultrasound only — the only one
 of the five datasets used here that ships ground-truth lesion masks (BUSI); see
@@ -300,6 +302,19 @@ including where it doesn't help (MRI's ECE got very slightly worse after calibra
 [docs/RESEARCH_REPORT.md](docs/RESEARCH_REPORT.md) consolidates methods, datasets, splits,
 metrics with confidence intervals, error analysis, and reproducibility artifacts across all
 six phases into one document, as the roadmap's closing deliverable asks for.
+
+A final follow-up pass closed out the remaining roadmap items: CT and ECG now have Grad-CAM's
+counterpart too (`explainability/integrated_gradients.py`, Phase 1 above); `common/grounding_eval.py`
+automates part of the "evidence consistency / unsupported-claim rate" metric the roadmap asks
+for by scoring whether a chat answer's own numbers trace back to the evidence it was given,
+logged per chat turn to the audit trail and aggregated by `scripts.audit_report`; and
+[docs/LLM_REVIEW_RUBRIC.md](docs/LLM_REVIEW_RUBRIC.md) gives the human-review half of that
+same metrics row (not yet run against a real transcript — no Ollama model is pulled in this
+development environment). X-Ray/CT bounding-box localization via VinDr-CXR was assessed and
+explicitly deferred rather than attempted partially — see
+[docs/LOCALIZATION_NOTES.md](docs/LOCALIZATION_NOTES.md) for why. `paper/paper.tex` was
+updated to document all of the above (new methodology, results tables, honest findings, and
+an explicit publication-readiness assessment) and recompiles cleanly with `tectonic paper.tex`.
 
 ## Status / Roadmap
 

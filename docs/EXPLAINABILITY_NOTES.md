@@ -1,15 +1,15 @@
-# Explainability Notes (Phase 1 — Grad-CAM)
+# Explainability Notes (Phase 1 — Grad-CAM and Integrated Gradients)
 
 Grad-CAM (Selvaraju et al., ICCV 2017) is wired up for the three ResNet18 image
 modalities — X-Ray, MRI, Ultrasound — via `explainability/grad_cam.py`, hooking each
-model's last conv block (`layer4[-1]`). CT (3-D volume) and ECG (1-D signal) are
-intentionally excluded: forcing a 2-D Grad-CAM onto either would not be a faithful
-attribution method for their architectures (see `router/bootstrap.py` comments);
-they need a 3-D/slice-wise and a 1-D (Integrated Gradients / occlusion) method
-respectively, left for a later phase.
+model's last conv block (`layer4[-1]`). CT (3-D volume) and ECG (1-D signal) use
+Integrated Gradients instead (Sundararajan et al., ICML 2017,
+`explainability/integrated_gradients.py`) — a 2-D Grad-CAM would not be a faithful
+attribution method for either architecture, but Integrated Gradients is model-agnostic
+and works on any differentiable model regardless of input dimensionality.
 
-**What this heatmap is, and is not:** it shows which input pixels most increased the
-model's score for the predicted class, via that conv layer's gradients. It is the
+**What these attributions are, and are not:** they show which input pixels/voxels/
+samples most increased the model's score for the predicted class. They are the
 model's own attribution, not a radiologist-verified lesion boundary, and not proof the
 model's reasoning is medically sound — a model can be "right for the wrong reason."
 Every `explain()` result carries this caveat in its `limitation` field; treat the
@@ -63,14 +63,48 @@ The normal sample's attribution instead spreads across two separate
 brighter-tissue patches with no lesion present, consistent with the model
 reading general tissue texture rather than fixating on a false lesion.
 
-## Takeaways for later phases
+### CT — real malignant nodule misclassified as benign at 100% confidence, and the attribution misses the visible nodule
 
-- Prioritize **Phase 2 (BUSI lesion-mask Dice/IoU)** for ultrasound first — it's the
-  modality where this qualitative review is most promising, and BUSI ships masks
-  already.
-- Treat the **X-Ray model's attention gap as a flag**, not just a footnote: accuracy
-  alone (84.9%) was hiding this; don't present this model's confidence as evidence of
-  sound visual reasoning in chat/UI copy.
-- This review is 1 sample per class per modality — illustrative, not a validated
+| Real malignant test sample (NoduleMNIST3D #7), model predicted **benign** (100.0% conf.) |
+|---|
+| ![](explainability_samples/ct_malignant_real.png) |
+
+This is a real test-set sample (not synthetic), extracted directly from the cached
+`nodulemnist3d.npz` test split. The dark, roughly oval nodule structure is clearly
+visible in the lower half of the max-intensity projection. The Integrated Gradients
+attribution (the dotted pattern) sits almost entirely in the *upper* half of the image,
+barely overlapping the visible nodule — the same kind of attention/structure mismatch
+found for X-Ray, and arguably more concerning here because the underlying prediction is
+also wrong, and wrong with 100% raw confidence (calibration brings this down, but not
+by much — see `docs/CALIBRATION_REPORT.md`'s CT section). This single real sample is
+consistent with CT already being documented as this suite's weakest model (67%
+malignant-class sensitivity, `docs/BASELINE_REPORT.md`): the explanation evidence here
+does not contradict that finding, it reinforces it.
+
+### ECG — attribution concentrates on the actual non-zero waveform, not the zero-padding
+
+| Real V (ventricular) test sample, model predicted **V** (93.2% conf.) |
+|---|
+| ![](explainability_samples/ecg_V_real.png) |
+
+Real test-set row from `modalities/ecg/data/mitbih_test.csv`. The Kachuee
+preprocessing pads each 187-sample window with zeros after the actual heartbeat
+waveform ends — visible here as the flat line and uniform blue background on the
+right ~60% of the image. The Integrated Gradients attribution (vertical color bands)
+concentrates almost entirely on the left portion, where the real waveform complex is,
+and is near-zero over the zero-padded region. This is the one result in this follow-up
+pass that looks like a plausible, non-concerning explanation — the model is not
+visibly keying off the padding artifact on this sample.
+
+## Takeaways
+
+- Treat the **X-Ray and CT attention gaps as flags**, not just footnotes: accuracy
+  alone (84.9% / 81.0%) was hiding these; don't present either model's confidence as
+  evidence of sound visual reasoning in chat/UI copy. CT's case is the more serious
+  one of the two — a real test sample was both misclassified *and* mis-attributed.
+- Ultrasound and ECG are the two results here that look trustworthy on the one real
+  sample reviewed each; MRI is a mixed but encouraging case (wrong label, right
+  localization).
+- This review is 1 sample per class/modality — illustrative, not a validated
   benchmark. A larger-n qualitative pass (or CheXlocalize-style quantitative scoring
-  once ground-truth masks exist) is still open work.
+  once ground-truth masks exist for more modalities) is still open work.

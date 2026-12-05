@@ -18,11 +18,13 @@ def register_all() -> None:
         pass
 
     try:
+        from modalities.ct.infer import explain as ct_explain
         from modalities.ct.infer import predict as ct_predict
 
         register("ct", ct_predict)
-        # No Grad-CAM yet: a 3-D volume needs slice-wise/3-D attribution,
-        # not the 2-D hook used for the ResNet18 modalities (roadmap Phase 1).
+        register_explain("ct", ct_explain)
+        # Integrated Gradients, not Grad-CAM: a 3-D volume has no 2-D conv
+        # grid for Grad-CAM's hook (roadmap Phase 1 follow-up).
     except ImportError:
         pass
 
@@ -54,10 +56,12 @@ def register_all() -> None:
         pass
 
     try:
+        from modalities.ecg.infer import explain as ecg_explain
         from modalities.ecg.infer import predict as ecg_predict
 
         register("ecg", ecg_predict)
-        # No Grad-CAM: ECG is a 1-D signal; roadmap Phase 1 calls for
-        # Integrated Gradients/occlusion sensitivity here instead.
+        register_explain("ecg", ecg_explain)
+        # Integrated Gradients, not Grad-CAM: ECG is a 1-D signal with no
+        # 2-D conv grid for Grad-CAM's hook (roadmap Phase 1 follow-up).
     except ImportError:
         pass

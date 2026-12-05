@@ -32,6 +32,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from chat.assistant import ChatSession
 from common.audit import log_event, sha256_bytes
+from common.grounding_eval import numeric_consistency
 from common.report import build_case_report, render_case_report_markdown
 from router.bootstrap import register_all
 from router.registry import (
@@ -117,9 +118,8 @@ async def explain(
     if modality not in EXPLAIN_REGISTRY:
         raise HTTPException(
             400,
-            f"Grad-CAM isn't available for '{modality}' yet, only for "
-            f"{available_explain_modalities()}. CT (3-D volume) and ECG (1-D signal) "
-            "need a different attribution method than 2-D Grad-CAM.",
+            f"Explainability isn't available for '{modality}'. Available modalities: "
+            f"{available_explain_modalities()}.",
         )
 
     suffix = Path(file.filename).suffix
@@ -253,6 +253,11 @@ async def chat(
             raise HTTPException(413, "Images must be 10 MB or smaller")
 
     answer = session.ask(question, image_data)
+    # How many of the answer's own numeric claims actually trace back to
+    # the EVIDENCE block it was given - an automatable stand-in for the
+    # roadmap's "evidence consistency / unsupported-claim rate" metric
+    # (see common/grounding_eval.py; not a substitute for human review).
+    consistency = numeric_consistency(answer, session.history[0]["content"])
     # Audit the fact a question was asked, not its content: the question
     # text may contain whatever the user typed, including things they'd
     # reasonably not want in a durable log.
@@ -262,5 +267,7 @@ async def chat(
         modality=session.modality,
         question_length=len(question),
         has_image=image_data is not None,
+        numeric_claims=consistency["total_claims"],
+        numeric_consistency_rate=consistency["consistency_rate"],
     )
     return {"session_id": session_id, "answer": answer}

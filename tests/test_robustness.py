@@ -78,17 +78,17 @@ def test_explain_on_corrupted_image_fails_cleanly(tmp_path, monkeypatch):
     assert resp.status_code == 500
 
 
-def test_explain_rejects_modality_without_grad_cam():
+def test_explain_rejects_unknown_modality():
     client = _make_client()
 
     resp = client.post(
         "/api/explain",
         files={"file": ("x.png", b"data", "image/png")},
-        data={"modality": "ct"},
+        data={"modality": "not-a-real-modality"},
     )
 
     assert resp.status_code == 400
-    assert "ct" in resp.json()["detail"]
+    assert "not-a-real-modality" in resp.json()["detail"]
 
 
 def test_localize_rejects_modality_without_segmentation():

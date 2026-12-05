@@ -78,3 +78,19 @@ python -m router.localize --input lesion.png --modality ultrasound --out mask_ov
 
 `router.registry.LOCALIZE_REGISTRY` only has an `"ultrasound"` entry; `POST /api/localize`
 returns 400 for any other modality with a pointer to this file.
+
+## X-Ray bounding-box localization: assessed, explicitly deferred
+
+The roadmap's reading list cites VinDr-CXR (radiologist-annotated bounding boxes on chest
+X-rays) as the dataset that would let X-Ray get a Phase 2 localization model too, which
+would be valuable given the Phase 1 finding that X-Ray's Grad-CAM heatmaps land on
+non-lung regions. This was assessed, not silently skipped: as of this note, the local
+environment has no Kaggle API credentials configured (`kaggle.json` absent) and only
+~15 GB of free disk, and VinDr-CXR is a multi-gigabyte DICOM dataset on PhysioNet/Kaggle
+requiring credentialed access. Beyond the download itself, X-Ray bounding-box localization
+needs an object-detection model trained from scratch (there is no existing segmentation
+head to reuse the way BUSI's masks fed straight into a U-Net here) — a substantially larger
+scope than anything else in this phase. This is recorded as explicit future work
+(`docs/RESEARCH_REPORT.md`, `paper/paper.tex`'s Limitations section), not attempted
+partially with an under-provisioned subset that would produce an unreliable model and an
+unjustified sense of completeness.
