@@ -41,6 +41,15 @@ export async function localize(file, modality, sessionId) {
   return res.json();
 }
 
+export async function report(sessionId) {
+  const res = await fetch(`${API_BASE}/api/report/${sessionId}`);
+  if (!res.ok) {
+    const detail = await res.json().catch(() => ({}));
+    throw new Error(detail.detail || `Report failed (${res.status})`);
+  }
+  return res.json();
+}
+
 export async function health() {
   const res = await fetch(`${API_BASE}/api/health`);
   if (!res.ok) throw new Error(`Health check failed (${res.status})`);

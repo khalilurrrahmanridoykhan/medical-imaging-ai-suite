@@ -11,7 +11,7 @@ import {
   FiSend,
   FiX,
 } from "react-icons/fi";
-import { chat, explain, health, localize, predict } from "./api";
+import { chat, explain, health, localize, predict, report } from "./api";
 import "./App.css";
 
 const MODALITIES = [
@@ -199,6 +199,8 @@ export default function App() {
         {
           role: "assistant",
           type: "prediction",
+          sessionId: pred.session_id,
+          modality: mod,
           label: pred.label,
           confidence: pred.confidence,
           uncertaintyFlag: pred.uncertainty_flag,
@@ -213,6 +215,21 @@ export default function App() {
       setError(err.message);
     } finally {
       setAnalyzing(false);
+    }
+  }
+
+  async function downloadReport(sessionId, mod) {
+    try {
+      const { markdown } = await report(sessionId);
+      const blob = new Blob([markdown], { type: "text/markdown" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${mod}_case_report_${sessionId.slice(0, 8)}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err.message);
     }
   }
 
@@ -395,6 +412,13 @@ export default function App() {
                     below — answers are grounded in this model's real test metrics and this
                     result's confidence/calibration data, not guesses.
                   </p>
+                  <button
+                    type="button"
+                    className="report-btn"
+                    onClick={() => downloadReport(m.sessionId, m.modality)}
+                  >
+                    Download case report
+                  </button>
                 </div>
               </div>
             ) : (

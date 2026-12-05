@@ -16,6 +16,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
+DISCLAIMER = (
+    "This is a learning/portfolio project. Nothing here is validated for "
+    "clinical use, is a medical device, or should be used for real patient "
+    "diagnosis or treatment decisions."
+)
+
 GROUNDING_INSTRUCTIONS = (
     "Ground every factual claim in the EVIDENCE block above, or in an attached image. "
     "If asked something the evidence does not cover - a clinical recommendation, a cause, "

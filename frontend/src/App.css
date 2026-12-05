@@ -498,6 +498,24 @@
   line-height: 1.4;
 }
 
+.report-btn {
+  margin-top: 8px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.report-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .composer textarea {
   flex: 1;
   min-width: 0;

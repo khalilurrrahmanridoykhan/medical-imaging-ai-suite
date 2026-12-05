@@ -271,6 +271,21 @@ doesn't know, rather than guess. See [docs/EVIDENCE_GROUNDING_NOTES.md](docs/EVI
 for the exact system prompt this produces on a real prediction, verified in-process against
 the real FastAPI app.
 
+Phase 5 (integration/audit/report) is done, completing the roadmap. `common/audit.py` logs
+every predict/explain/localize/chat call to `logs/audit.jsonl` — a UTC timestamp, the event,
+and a SHA-256 fingerprint of the uploaded file, never the raw image — and
+`python -m scripts.audit_report` aggregates it into `docs/AUDIT_SUMMARY.md` (per-modality
+counts, review-needed rate, errors). `common/report.py` builds a shareable per-prediction
+case report, reusing Phase 4's own evidence-formatting functions so the report and the chat
+LLM never tell two different stories about one result; `GET /api/report/{session_id}`
+serves it and the chat UI's new "Download case report" button saves it as Markdown, with
+the real Grad-CAM/U-Net overlay images embedded when that session ran them. This phase also
+fixed a real integration bug found while building it: `/api/explain`/`/api/localize` were
+popping the heatmap/mask image off the result *before* handing it to the chat session, so
+the session's stored image was always `None` — fixed by attaching first. See
+[docs/AUDIT_AND_REPORTING_NOTES.md](docs/AUDIT_AND_REPORTING_NOTES.md) for a real audit log
+and case report produced by an actual end-to-end run.
+
 ## Status / Roadmap
 
 - [x] M0: Repo scaffold, LICENSE, README, GitHub setup

@@ -8,15 +8,14 @@ a local Ollama model answer questions about the prediction. Standalone
 chat sessions can also answer questions about image attachments.
 """
 
-from common.evidence import GROUNDING_INSTRUCTIONS, build_evidence_block, load_model_evidence
+from common.evidence import (
+    DISCLAIMER,
+    GROUNDING_INSTRUCTIONS,
+    build_evidence_block,
+    load_model_evidence,
+)
 from router.bootstrap import register_all
 from router.registry import MODALITY_REGISTRY
-
-DISCLAIMER = (
-    "This is a learning/portfolio project. Nothing here is validated for "
-    "clinical use, is a medical device, or should be used for real patient "
-    "diagnosis or treatment decisions."
-)
 
 GENERAL_CHAT_PROMPT = (
     "You are a helpful assistant that can answer questions about user-provided images. "
@@ -71,6 +70,8 @@ class ChatSession:
             self.model_evidence = None
             self.explain_result = None
             self.localize_result = None
+            self.explain_image_b64 = None
+            self.localize_image_b64 = None
             self.history = [{"role": "system", "content": GENERAL_CHAT_PROMPT}]
             return
         if modality is None or input_path is None:
@@ -80,6 +81,8 @@ class ChatSession:
         self.model_evidence = load_model_evidence(modality)
         self.explain_result = None
         self.localize_result = None
+        self.explain_image_b64 = None
+        self.localize_image_b64 = None
         self.history = [{"role": "system", "content": self._build_system_prompt()}]
 
     def _build_system_prompt(self) -> str:
@@ -94,13 +97,22 @@ class ChatSession:
     def attach_explain(self, result: dict) -> None:
         """Fold a Grad-CAM result into this session's evidence so every
         later answer is grounded in it too, not just facts known at
-        session creation."""
-        self.explain_result = result
+        session creation. The heatmap image itself is kept aside (for the
+        Phase 5 case report) rather than sent to the text LLM as a giant
+        base64 string."""
+        self.explain_image_b64 = result.get("heatmap_overlay_png_base64")
+        self.explain_result = {
+            k: v for k, v in result.items() if k != "heatmap_overlay_png_base64"
+        }
         self.history[0] = {"role": "system", "content": self._build_system_prompt()}
 
     def attach_localize(self, result: dict) -> None:
-        """Fold a U-Net segmentation result into this session's evidence."""
-        self.localize_result = result
+        """Fold a U-Net segmentation result into this session's evidence
+        (see attach_explain for why the mask image is kept aside)."""
+        self.localize_image_b64 = result.get("mask_overlay_png_base64")
+        self.localize_result = {
+            k: v for k, v in result.items() if k != "mask_overlay_png_base64"
+        }
         self.history[0] = {"role": "system", "content": self._build_system_prompt()}
 
     def ask(self, question: str, image: bytes | None = None) -> str:

@@ -14,6 +14,9 @@ weights/*.json
 modalities/*/out/
 localization/*/out/
 
+# Audit log (runtime data, per-machine; see common/audit.py)
+logs/
+
 # Raw datasets (downloaded by data.py scripts, not committed)
 data/
 *.npz
