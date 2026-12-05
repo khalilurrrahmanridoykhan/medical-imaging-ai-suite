@@ -12,6 +12,7 @@ import torch
 from PIL import Image
 from torchvision import transforms
 
+from explainability.grad_cam import GradCAM, overlay_heatmap, to_base64_png
 from modalities.mri.model import build_model
 
 WEIGHTS_DIR = Path(__file__).resolve().parents[2] / "weights"
@@ -67,4 +68,41 @@ def predict(input_path: str) -> dict:
         "confidence": float(probs[idx]),
         "probabilities": dict(zip(_metadata["classes"], (float(p) for p in probs))),
         "model_version": _metadata.get("model_version", "1.0.0"),
+    }
+
+
+def _display_and_tensor(input_path: str):
+    size = _metadata["image_size"]
+    image = Image.open(input_path).convert("RGB")
+    display_image = transforms.Resize((size, size))(image)
+    tensor = transforms.Compose(
+        [transforms.ToTensor(), transforms.Normalize(_metadata["mean"], _metadata["std"])]
+    )(display_image).unsqueeze(0)
+    return display_image, tensor
+
+
+def explain(input_path: str, target_class: int | None = None) -> dict:
+    """Grad-CAM over the last conv block (layer4). See
+    explainability/grad_cam.py for the method and its limitations."""
+    _load()
+    display_image, tensor = _display_and_tensor(input_path)
+
+    with GradCAM(_model, _model.layer4[-1]) as cam:
+        result = cam(tensor, class_idx=target_class)
+    overlay = overlay_heatmap(display_image, result["heatmap"])
+
+    classes = _metadata["classes"]
+    idx = result["class_idx"]
+    return {
+        "label": classes[idx],
+        "confidence": float(result["probabilities"][idx]),
+        "probabilities": dict(zip(classes, (float(p) for p in result["probabilities"]))),
+        "model_version": _metadata.get("model_version", "1.0.0"),
+        "method": "grad_cam",
+        "target_class": classes[idx],
+        "heatmap_overlay_png_base64": to_base64_png(overlay),
+        "limitation": (
+            "Grad-CAM shows which pixels most influenced this prediction; it is not a "
+            "verified lesion location or a causal explanation of disease."
+        ),
     }

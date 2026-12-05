@@ -1,8 +1,9 @@
-"""FastAPI backend for the React frontend: predict + chat over the 5
-trained modality models.
+"""FastAPI backend for the React frontend: predict + explain + chat over
+the 5 trained modality models.
 
-Two endpoints:
+Three endpoints:
   POST /api/predict  multipart file + modality -> {session_id, label, confidence}
+  POST /api/explain   multipart file + modality -> {label, heatmap_overlay_data_url, ...}
   POST /api/chat      multipart {session_id?, question, image?} -> {session_id, answer}
 
 Sessions are an in-memory dict (fine for a single-process demo; a
@@ -18,6 +19,8 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from chat.assistant import ChatSession
+from router.bootstrap import register_all
+from router.registry import EXPLAIN_REGISTRY, available_explain_modalities
 
 app = FastAPI(title="Medical Imaging AI Suite API")
 
@@ -34,7 +37,8 @@ MODALITIES = ["xray", "ct", "mri", "ultrasound", "ecg"]
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "modalities": MODALITIES}
+    register_all()
+    return {"status": "ok", "modalities": MODALITIES, "explain_modalities": available_explain_modalities()}
 
 
 @app.post("/api/predict")
@@ -61,6 +65,35 @@ async def predict(file: UploadFile = File(...), modality: str = Form(...)):
         "confidence": session.prediction["confidence"],
         "probabilities": session.prediction.get("probabilities"),
         "model_version": session.prediction.get("model_version"),
+    }
+
+
+@app.post("/api/explain")
+async def explain(file: UploadFile = File(...), modality: str = Form(...)):
+    register_all()
+    if modality not in EXPLAIN_REGISTRY:
+        raise HTTPException(
+            400,
+            f"Grad-CAM isn't available for '{modality}' yet, only for "
+            f"{available_explain_modalities()}. CT (3-D volume) and ECG (1-D signal) "
+            "need a different attribution method than 2-D Grad-CAM.",
+        )
+
+    suffix = Path(file.filename).suffix
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+        shutil.copyfileobj(file.file, tmp)
+        tmp_path = tmp.name
+
+    try:
+        result = EXPLAIN_REGISTRY[modality](tmp_path)
+    except Exception as exc:
+        raise HTTPException(500, f"Explain failed: {exc}") from exc
+
+    overlay_b64 = result.pop("heatmap_overlay_png_base64")
+    return {
+        "modality": modality,
+        "heatmap_overlay_data_url": f"data:image/png;base64,{overlay_b64}",
+        **result,
     }
 
 

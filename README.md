@@ -219,6 +219,18 @@ matrix via `python -m scripts.baseline_report`. Each `train.py` now also seeds i
 version into `metadata.json`; `predict()` additively returns `probabilities` and `model_version`
 alongside `label`/`confidence`.
 
+Phase 1 (visual explainability) is also done for the three ResNet18 image modalities
+(X-Ray, MRI, Ultrasound): `explainability/grad_cam.py` implements Grad-CAM, exposed as
+`explain(path)` in each of those modalities' `infer.py`, `python -m router.explain`, and
+`POST /api/explain` (the React chat UI's "Analyze" button next to an attached image calls
+this). CT (3-D volume) and ECG (1-D signal) are deliberately excluded — a 2-D Grad-CAM
+isn't a faithful method for either; they need 3-D/slice-wise and Integrated-Gradients/
+occlusion attribution respectively, left for later. See
+[docs/EXPLAINABILITY_NOTES.md](docs/EXPLAINABILITY_NOTES.md) for a qualitative review on
+real test samples, including a real finding worth flagging: the X-Ray model's heatmaps
+landed on non-lung regions in both samples reviewed, while MRI and Ultrasound localized
+well onto real lesions.
+
 ## Status / Roadmap
 
 - [x] M0: Repo scaffold, LICENSE, README, GitHub setup

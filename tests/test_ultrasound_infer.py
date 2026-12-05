@@ -28,3 +28,25 @@ def test_predict_contract(tmp_path, monkeypatch):
     assert set(result["probabilities"]) == set(infer._metadata["classes"])
     assert abs(sum(result["probabilities"].values()) - 1.0) < 1e-5
     assert result["model_version"] == "1.0.0"  # falls back when metadata omits it
+
+
+def test_explain_contract(tmp_path, monkeypatch):
+    monkeypatch.setattr(infer, "_load", lambda: None)
+    infer._model = build_model(num_classes=3, pretrained=False)
+    infer._model.eval()
+    infer._metadata = {
+        "classes": ["normal", "benign", "malignant"],
+        "image_size": 224,
+        "mean": [0.485, 0.456, 0.406],
+        "std": [0.229, 0.224, 0.225],
+    }
+
+    image_path = tmp_path / "sample.png"
+    Image.new("L", (64, 64), color=128).save(image_path)
+
+    result = infer.explain(str(image_path))
+
+    assert result["method"] == "grad_cam"
+    assert result["target_class"] == result["label"]
+    assert "limitation" in result
+    assert len(result["heatmap_overlay_png_base64"]) > 100

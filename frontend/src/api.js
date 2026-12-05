@@ -13,6 +13,25 @@ export async function predict(file, modality) {
   return res.json();
 }
 
+export async function explain(file, modality) {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("modality", modality);
+
+  const res = await fetch(`${API_BASE}/api/explain`, { method: "POST", body: form });
+  if (!res.ok) {
+    const detail = await res.json().catch(() => ({}));
+    throw new Error(detail.detail || `Explain failed (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function health() {
+  const res = await fetch(`${API_BASE}/api/health`);
+  if (!res.ok) throw new Error(`Health check failed (${res.status})`);
+  return res.json();
+}
+
 export async function chat(sessionId, question, image) {
   const form = new FormData();
   if (sessionId) form.append("session_id", sessionId);

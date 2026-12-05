@@ -11,7 +11,7 @@ import {
   FiSend,
   FiX,
 } from "react-icons/fi";
-import { chat } from "./api";
+import { chat, explain, health, predict } from "./api";
 import "./App.css";
 
 const MODALITIES = [
@@ -65,9 +65,11 @@ export default function App() {
   const [messages, setMessages] = useState([]);
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
   const [attachment, setAttachment] = useState(null);
   const [attachmentPreview, setAttachmentPreview] = useState("");
   const [chatSessionId, setChatSessionId] = useState(null);
+  const [explainModalities, setExplainModalities] = useState([]);
 
   const imageInputRef = useRef(null);
   const textareaRef = useRef(null);
@@ -82,6 +84,12 @@ export default function App() {
 
   useEffect(() => () => {
     attachmentPreviewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
+
+  useEffect(() => {
+    health()
+      .then((data) => setExplainModalities(data.explain_modalities || []))
+      .catch(() => setExplainModalities([]));
   }, []);
 
   function removeAttachment() {
@@ -138,6 +146,51 @@ export default function App() {
       setError(err.message);
     } finally {
       setAsking(false);
+    }
+  }
+
+  async function runAnalysis() {
+    if (!attachment || asking || analyzing) return;
+    const image = attachment;
+    const imageUrl = attachmentPreview;
+    const mod = modality;
+    removeAttachment();
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", type: "text", content: "", image: imageUrl, fileName: image.name },
+    ]);
+    setAnalyzing(true);
+    setError("");
+    try {
+      const pred = await predict(image, mod);
+      setChatSessionId(pred.session_id);
+
+      let overlayUrl = null;
+      let explainError = "";
+      if (explainModalities.includes(mod)) {
+        try {
+          const exp = await explain(image, mod);
+          overlayUrl = exp.heatmap_overlay_data_url;
+        } catch (err) {
+          explainError = err.message;
+        }
+      }
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          type: "prediction",
+          label: pred.label,
+          confidence: pred.confidence,
+          overlayUrl,
+          explainError,
+        },
+      ]);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setAnalyzing(false);
     }
   }
 
@@ -261,6 +314,40 @@ export default function App() {
                   {m.content}
                 </div>
               </div>
+            ) : m.type === "prediction" ? (
+              <div key={i} className="assistant-row">
+                <div className="avatar assistant-avatar" role="img" aria-label="Assistant">
+                  <FiCpu size={17} aria-hidden="true" />
+                </div>
+                <div className="bubble assistant-bubble prediction-card">
+                  <p className="prediction-label">
+                    {m.label}{" "}
+                    <span className="prediction-confidence">
+                      ({(m.confidence * 100).toFixed(1)}% confidence)
+                    </span>
+                  </p>
+                  {m.overlayUrl && (
+                    <>
+                      <img
+                        className="message-image gradcam-overlay"
+                        src={m.overlayUrl}
+                        alt="Grad-CAM heatmap overlay"
+                      />
+                      <p className="prediction-caption">
+                        Grad-CAM: shows which pixels most influenced this prediction — not a
+                        verified lesion location or a diagnosis.
+                      </p>
+                    </>
+                  )}
+                  {m.explainError && (
+                    <p className="prediction-caption">Heatmap unavailable: {m.explainError}</p>
+                  )}
+                  <p className="prediction-caption">
+                    Research/portfolio model, not validated for real diagnosis. Ask a question
+                    below to discuss this result.
+                  </p>
+                </div>
+              </div>
             ) : (
               <div key={i} className="assistant-row">
                 <div className="avatar assistant-avatar" role="img" aria-label="Assistant">
@@ -294,9 +381,20 @@ export default function App() {
               <span>{attachment?.name}</span>
               <button
                 type="button"
+                className="analyze-btn"
+                onClick={runAnalysis}
+                disabled={asking || analyzing}
+                title={`Run the ${selected.short} classifier${
+                  explainModalities.includes(modality) ? " with Grad-CAM" : ""
+                } on this image`}
+              >
+                {analyzing ? "Analyzing…" : "Analyze"}
+              </button>
+              <button
+                type="button"
                 onClick={removeAttachment}
                 aria-label="Remove attached image"
-                disabled={asking}
+                disabled={asking || analyzing}
               >
                 <FiX size={16} aria-hidden="true" />
               </button>
