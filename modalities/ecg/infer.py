@@ -5,7 +5,7 @@ heartbeat waveform (the same format the MIT-BIH/Kachuee preprocessing
 uses), not a raw multi-beat ECG strip or an image/DICOM file. Downloads
 trained weights from Hugging Face Hub on first use, unless a copy already
 exists locally in weights/. Exposes
-predict(path) -> {"label": str, "confidence": float, "probabilities": dict, "model_version": str}.
+predict(path) -> {"label": str, "confidence": float, "probabilities": dict, "model_version": str, "calibrated_confidence": float, "calibrated_probabilities": dict, "uncertainty_flag": str}.
 """
 
 import json
@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from common.calibration import calibrate_single_prediction
 from modalities.ecg.model import build_model
 
 WEIGHTS_DIR = Path(__file__).resolve().parents[2] / "weights"
@@ -54,11 +55,13 @@ def predict(input_path: str) -> dict:
     signal = np.load(input_path).astype("float32").reshape(-1)
     tensor = torch.from_numpy(signal).unsqueeze(0).unsqueeze(0)  # (1, 1, 187)
     with torch.no_grad():
-        probs = torch.softmax(_model(tensor), dim=1)[0]
+        logits = _model(tensor)[0]
+        probs = torch.softmax(logits, dim=0)
     idx = int(probs.argmax())
     return {
         "label": _metadata["classes"][idx],
         "confidence": float(probs[idx]),
         "probabilities": dict(zip(_metadata["classes"], (float(p) for p in probs))),
         "model_version": _metadata.get("model_version", "1.0.0"),
+        **calibrate_single_prediction(logits, _metadata["classes"], _metadata),
     }

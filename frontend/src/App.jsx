@@ -201,6 +201,8 @@ export default function App() {
           type: "prediction",
           label: pred.label,
           confidence: pred.confidence,
+          uncertaintyFlag: pred.uncertainty_flag,
+          calibratedConfidence: pred.calibrated_confidence,
           overlayUrl,
           explainError,
           maskOverlayUrl,
@@ -346,6 +348,14 @@ export default function App() {
                       ({(m.confidence * 100).toFixed(1)}% confidence)
                     </span>
                   </p>
+                  {m.uncertaintyFlag === "review_needed" && (
+                    <p className="prediction-warning">
+                      ⚠ Lower-confidence prediction (calibrated:{" "}
+                      {(m.calibratedConfidence * 100).toFixed(1)}%) — this one falls below the
+                      model's usual reliability range and is worth a second look, not taken at
+                      face value.
+                    </p>
+                  )}
                   {m.overlayUrl && (
                     <>
                       <img

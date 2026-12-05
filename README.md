@@ -242,6 +242,21 @@ chat UI. Qualitative review on real held-out samples found a concrete failure mo
 tracking: on a benign sample the model fully found the real lesion but also hallucinated a
 second, spurious region elsewhere — a different problem than "missed it."
 
+Phase 3 (calibration/uncertainty) is done for all five classifiers: `common/calibration.py`
+fits per-model temperature scaling on each validation split (never on test) and reports
+ECE/Brier/NLL before/after plus a coverage-risk (selective prediction) curve, via
+`python -m scripts.calibration_report` — see
+[docs/CALIBRATION_REPORT.md](docs/CALIBRATION_REPORT.md). `predict()` now additionally
+returns `calibrated_confidence` and `uncertainty_flag` (`"review_needed"` below each model's
+90%-coverage validation threshold), surfaced as a warning banner in the chat UI and passed
+to the chat LLM's system prompt. **Important finding, not papered over:** a single global
+temperature cannot fix a class-specific problem — X-Ray's NORMAL class (the suite's weakest
+spot) and MRI's glioma class stay almost exactly as overconfident after calibration as
+before, confirmed live (a real NORMAL test X-ray still gets flagged `review_needed` at 96%
+raw confidence). CT's calibration fix also made its own flagged class (malignant) slightly
+*more* overconfident even as the model's overall ECE improved — a concrete example of why a
+model-wide calibration number can hide a regression in the subgroup that matters most.
+
 ## Status / Roadmap
 
 - [x] M0: Repo scaffold, LICENSE, README, GitHub setup

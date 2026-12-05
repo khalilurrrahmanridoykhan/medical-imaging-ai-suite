@@ -76,6 +76,8 @@ async def predict(file: UploadFile = File(...), modality: str = Form(...)):
         "confidence": session.prediction["confidence"],
         "probabilities": session.prediction.get("probabilities"),
         "model_version": session.prediction.get("model_version"),
+        "calibrated_confidence": session.prediction.get("calibrated_confidence"),
+        "uncertainty_flag": session.prediction.get("uncertainty_flag"),
     }
 
 

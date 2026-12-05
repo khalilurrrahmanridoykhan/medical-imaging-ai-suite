@@ -3,7 +3,7 @@
 Input contract: a .npy file containing a single pre-cropped 28x28x28
 nodule-candidate voxel patch (the same format NoduleMNIST3D uses), not an
 arbitrary whole CT scan or slice. Downloads trained weights from Hugging
-Face Hub on first use and exposes predict(path) -> {"label", "confidence", "probabilities", "model_version"}.
+Face Hub on first use and exposes predict(path) -> {"label", "confidence", "probabilities", "model_version", "calibrated_confidence", "calibrated_probabilities", "uncertainty_flag"}.
 """
 
 import json
@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from common.calibration import calibrate_single_prediction
 from modalities.ct.model import build_model
 
 WEIGHTS_DIR = Path(__file__).resolve().parents[2] / "weights"
@@ -55,11 +56,13 @@ def predict(input_path: str) -> dict:
         tensor = tensor.unsqueeze(0)
     tensor = tensor.unsqueeze(0)  # batch dim
     with torch.no_grad():
-        probs = torch.softmax(_model(tensor), dim=1)[0]
+        logits = _model(tensor)[0]
+        probs = torch.softmax(logits, dim=0)
     idx = int(probs.argmax())
     return {
         "label": _metadata["classes"][idx],
         "confidence": float(probs[idx]),
         "probabilities": dict(zip(_metadata["classes"], (float(p) for p in probs))),
         "model_version": _metadata.get("model_version", "1.0.0"),
+        **calibrate_single_prediction(logits, _metadata["classes"], _metadata),
     }

@@ -487,6 +487,17 @@
   line-height: 1.4;
 }
 
+.prediction-warning {
+  margin: 4px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 .composer textarea {
   flex: 1;
   min-width: 0;

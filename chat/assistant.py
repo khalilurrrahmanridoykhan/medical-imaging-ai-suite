@@ -60,11 +60,19 @@ def run_prediction(modality: str, input_path: str) -> dict:
 
 def build_system_prompt(modality: str, prediction: dict) -> str:
     context = MODALITY_CONTEXT.get(modality, "No performance info available.")
+    uncertainty_note = ""
+    if prediction.get("uncertainty_flag") == "review_needed":
+        uncertainty_note = (
+            f"\nThis specific prediction's calibrated confidence "
+            f"({prediction.get('calibrated_confidence', 0):.3f}) fell below this model's "
+            "review threshold — flag to the user early in your first reply that this one "
+            "is lower-confidence than usual and would warrant a second look, not just when asked."
+        )
     return (
         f"You are a plain-language explainer for a {modality} AI model's result.\n"
         f"Model info: {context}\n"
         f"This model's prediction on the given input: label={prediction['label']}, "
-        f"confidence={prediction['confidence']:.3f}.\n"
+        f"confidence={prediction['confidence']:.3f}.{uncertainty_note}\n"
         f"Important: {DISCLAIMER}\n"
         "Answer the user's questions about this specific result in clear, "
         "simple language, in whatever language they ask in. Be honest about "

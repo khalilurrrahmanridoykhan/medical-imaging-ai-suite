@@ -2,7 +2,7 @@
 
 Downloads trained weights from Hugging Face Hub on first use, unless a
 copy already exists locally in weights/. Exposes
-predict(path) -> {"label": str, "confidence": float, "probabilities": dict, "model_version": str}.
+predict(path) -> {"label": str, "confidence": float, "probabilities": dict, "model_version": str, "calibrated_confidence": float, "calibrated_probabilities": dict, "uncertainty_flag": str}.
 """
 
 import json
@@ -12,6 +12,7 @@ import torch
 from PIL import Image
 from torchvision import transforms
 
+from common.calibration import calibrate_single_prediction
 from explainability.grad_cam import GradCAM, overlay_heatmap, to_base64_png
 from modalities.mri.model import build_model
 
@@ -61,13 +62,15 @@ def predict(input_path: str) -> dict:
     image = Image.open(input_path).convert("RGB")
     tensor = tfm(image).unsqueeze(0)
     with torch.no_grad():
-        probs = torch.softmax(_model(tensor), dim=1)[0]
+        logits = _model(tensor)[0]
+        probs = torch.softmax(logits, dim=0)
     idx = int(probs.argmax())
     return {
         "label": _metadata["classes"][idx],
         "confidence": float(probs[idx]),
         "probabilities": dict(zip(_metadata["classes"], (float(p) for p in probs))),
         "model_version": _metadata.get("model_version", "1.0.0"),
+        **calibrate_single_prediction(logits, _metadata["classes"], _metadata),
     }
 
 

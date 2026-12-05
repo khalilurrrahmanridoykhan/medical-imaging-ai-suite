@@ -22,12 +22,23 @@ def test_predict_contract(tmp_path, monkeypatch):
 
     result = infer.predict(str(image_path))
 
-    assert set(result) == {"label", "confidence", "probabilities", "model_version"}
+    assert set(result) == {
+        "label",
+        "confidence",
+        "probabilities",
+        "model_version",
+        "calibrated_confidence",
+        "calibrated_probabilities",
+        "uncertainty_flag",
+    }
     assert result["label"] in infer._metadata["classes"]
     assert 0.0 <= result["confidence"] <= 1.0
     assert set(result["probabilities"]) == set(infer._metadata["classes"])
     assert abs(sum(result["probabilities"].values()) - 1.0) < 1e-5
     assert result["model_version"] == "1.0.0"  # falls back when metadata omits it
+    # No "calibration" key in this fake metadata -> temperature=1.0 no-op.
+    assert result["calibrated_confidence"] == result["confidence"]
+    assert result["uncertainty_flag"] == "ok"  # review_threshold defaults to 0.0, never flags
 
 
 def test_explain_contract(tmp_path, monkeypatch):
