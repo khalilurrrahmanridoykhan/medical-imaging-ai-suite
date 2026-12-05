@@ -286,6 +286,21 @@ the session's stored image was always `None` — fixed by attaching first. See
 [docs/AUDIT_AND_REPORTING_NOTES.md](docs/AUDIT_AND_REPORTING_NOTES.md) for a real audit log
 and case report produced by an actual end-to-end run.
 
+The roadmap's own Phase 5 "Definition of Done" also asks for latency/memory/failure-handling
+testing, ablation studies, model cards, and a final consolidated report — added as a
+follow-up pass: `python -m scripts.benchmark` measures real single-input latency per
+modality (all five predict in well under 50 ms on an Apple M2; see
+[docs/PERFORMANCE_BENCHMARK.md](docs/PERFORMANCE_BENCHMARK.md)); `tests/test_robustness.py`
+exercises corrupted input, missing/invalid modality, and other failure paths against the
+real FastAPI app; `python -m scripts.model_cards` generates
+[docs/model_cards/](docs/model_cards/) directly from each model's own metadata; and
+[docs/ABLATION_STUDIES.md](docs/ABLATION_STUDIES.md) reports what each added capability
+(Grad-CAM, calibration, evidence-grounded chat) actually changes versus baseline — honestly,
+including where it doesn't help (MRI's ECE got very slightly worse after calibration).
+[docs/RESEARCH_REPORT.md](docs/RESEARCH_REPORT.md) consolidates methods, datasets, splits,
+metrics with confidence intervals, error analysis, and reproducibility artifacts across all
+six phases into one document, as the roadmap's closing deliverable asks for.
+
 ## Status / Roadmap
 
 - [x] M0: Repo scaffold, LICENSE, README, GitHub setup
