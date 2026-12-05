@@ -231,6 +231,17 @@ real test samples, including a real finding worth flagging: the X-Ray model's he
 landed on non-lung regions in both samples reviewed, while MRI and Ultrasound localized
 well onto real lesions.
 
+Phase 2 (anatomical localization/segmentation) is done for ultrasound only — the only one
+of the five datasets used here that ships ground-truth lesion masks (BUSI); see
+[docs/LOCALIZATION_NOTES.md](docs/LOCALIZATION_NOTES.md) for the full annotation matrix
+across all five datasets and why the other four don't get a Phase 2 model yet.
+`localization/ultrasound_unet/` trains a small U-Net on BUSI's benign/malignant lesion
+masks (test set: Dice 0.722, IoU 0.632), exposed as `segment(path)`,
+`python -m router.localize`, `POST /api/localize`, and the same "Analyze" button in the
+chat UI. Qualitative review on real held-out samples found a concrete failure mode worth
+tracking: on a benign sample the model fully found the real lesion but also hallucinated a
+second, spurious region elsewhere — a different problem than "missed it."
+
 ## Status / Roadmap
 
 - [x] M0: Repo scaffold, LICENSE, README, GitHub setup

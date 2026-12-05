@@ -1,4 +1,12 @@
-from common.metrics import accuracy_ci_from_confusion, per_class_metrics, wilson_ci
+import numpy as np
+
+from common.metrics import (
+    accuracy_ci_from_confusion,
+    mean_segmentation_metrics,
+    per_class_metrics,
+    segmentation_metrics,
+    wilson_ci,
+)
 
 
 def test_per_class_metrics_binary():
@@ -40,3 +48,57 @@ def test_accuracy_ci_from_confusion_matches_diagonal_sum():
     assert ci["n"] == 20
     assert ci["accuracy"] == 17 / 20
     assert ci["low"] < ci["accuracy"] < ci["high"]
+
+
+def test_segmentation_metrics_perfect_overlap():
+    mask = np.zeros((4, 4), dtype=bool)
+    mask[1:3, 1:3] = True
+
+    result = segmentation_metrics(mask, mask)
+
+    assert result["dice"] == 1.0
+    assert result["iou"] == 1.0
+    assert result["sensitivity"] == 1.0
+    assert result["specificity"] == 1.0
+
+
+def test_segmentation_metrics_no_overlap():
+    pred = np.zeros((4, 4), dtype=bool)
+    pred[0, 0] = True
+    true = np.zeros((4, 4), dtype=bool)
+    true[3, 3] = True
+
+    result = segmentation_metrics(pred, true)
+
+    assert result["dice"] == 0.0
+    assert result["iou"] == 0.0
+    assert result["sensitivity"] == 0.0
+
+
+def test_segmentation_metrics_both_empty_scores_as_correct():
+    empty = np.zeros((4, 4), dtype=bool)
+
+    result = segmentation_metrics(empty, empty)
+
+    assert result["dice"] == 1.0
+    assert result["iou"] == 1.0
+
+
+def test_mean_segmentation_metrics_averages_and_counts():
+    per_image = [
+        {"dice": 1.0, "iou": 1.0, "sensitivity": 1.0, "specificity": 1.0},
+        {"dice": 0.0, "iou": 0.0, "sensitivity": 0.0, "specificity": 1.0},
+    ]
+
+    result = mean_segmentation_metrics(per_image)
+
+    assert result["dice"] == 0.5
+    assert result["specificity"] == 1.0
+    assert result["n"] == 2
+
+
+def test_mean_segmentation_metrics_empty_list():
+    result = mean_segmentation_metrics([])
+
+    assert result["n"] == 0
+    assert result["dice"] == 0.0

@@ -1,10 +1,11 @@
-"""FastAPI backend for the React frontend: predict + explain + chat over
-the 5 trained modality models.
+"""FastAPI backend for the React frontend: predict + explain + localize +
+chat over the 5 trained modality models.
 
-Three endpoints:
-  POST /api/predict  multipart file + modality -> {session_id, label, confidence}
-  POST /api/explain   multipart file + modality -> {label, heatmap_overlay_data_url, ...}
-  POST /api/chat      multipart {session_id?, question, image?} -> {session_id, answer}
+Four endpoints:
+  POST /api/predict   multipart file + modality -> {session_id, label, confidence}
+  POST /api/explain    multipart file + modality -> {label, heatmap_overlay_data_url, ...}
+  POST /api/localize   multipart file + modality -> {mask_overlay_data_url, ...}
+  POST /api/chat       multipart {session_id?, question, image?} -> {session_id, answer}
 
 Sessions are an in-memory dict (fine for a single-process demo; a
 restart drops them). The LLM only ever sees the structured prediction,
@@ -20,7 +21,12 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from chat.assistant import ChatSession
 from router.bootstrap import register_all
-from router.registry import EXPLAIN_REGISTRY, available_explain_modalities
+from router.registry import (
+    EXPLAIN_REGISTRY,
+    LOCALIZE_REGISTRY,
+    available_explain_modalities,
+    available_localize_modalities,
+)
 
 app = FastAPI(title="Medical Imaging AI Suite API")
 
@@ -38,7 +44,12 @@ MODALITIES = ["xray", "ct", "mri", "ultrasound", "ecg"]
 @app.get("/api/health")
 def health():
     register_all()
-    return {"status": "ok", "modalities": MODALITIES, "explain_modalities": available_explain_modalities()}
+    return {
+        "status": "ok",
+        "modalities": MODALITIES,
+        "explain_modalities": available_explain_modalities(),
+        "localize_modalities": available_localize_modalities(),
+    }
 
 
 @app.post("/api/predict")
@@ -93,6 +104,37 @@ async def explain(file: UploadFile = File(...), modality: str = Form(...)):
     return {
         "modality": modality,
         "heatmap_overlay_data_url": f"data:image/png;base64,{overlay_b64}",
+        **result,
+    }
+
+
+@app.post("/api/localize")
+async def localize(file: UploadFile = File(...), modality: str = Form(...)):
+    register_all()
+    if modality not in LOCALIZE_REGISTRY:
+        raise HTTPException(
+            400,
+            f"Lesion localization isn't available for '{modality}' yet, only for "
+            f"{available_localize_modalities()}. See docs/LOCALIZATION_NOTES.md for which "
+            "datasets actually ship ground-truth masks.",
+        )
+
+    suffix = Path(file.filename).suffix
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+        shutil.copyfileobj(file.file, tmp)
+        tmp_path = tmp.name
+
+    try:
+        result = LOCALIZE_REGISTRY[modality](tmp_path)
+    except FileNotFoundError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(500, f"Localize failed: {exc}") from exc
+
+    overlay_b64 = result.pop("mask_overlay_png_base64")
+    return {
+        "modality": modality,
+        "mask_overlay_data_url": f"data:image/png;base64,{overlay_b64}",
         **result,
     }
 

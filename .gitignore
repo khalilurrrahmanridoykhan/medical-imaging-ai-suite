@@ -12,6 +12,7 @@ weights/*.pth
 weights/*.onnx
 weights/*.json
 modalities/*/out/
+localization/*/out/
 
 # Raw datasets (downloaded by data.py scripts, not committed)
 data/

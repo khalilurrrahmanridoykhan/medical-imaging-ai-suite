@@ -474,7 +474,8 @@
   color: var(--text-muted);
 }
 
-.gradcam-overlay {
+.gradcam-overlay,
+.unet-overlay {
   max-width: 100%;
   max-height: 260px;
 }

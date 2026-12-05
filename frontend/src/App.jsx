@@ -11,7 +11,7 @@ import {
   FiSend,
   FiX,
 } from "react-icons/fi";
-import { chat, explain, health, predict } from "./api";
+import { chat, explain, health, localize, predict } from "./api";
 import "./App.css";
 
 const MODALITIES = [
@@ -70,6 +70,7 @@ export default function App() {
   const [attachmentPreview, setAttachmentPreview] = useState("");
   const [chatSessionId, setChatSessionId] = useState(null);
   const [explainModalities, setExplainModalities] = useState([]);
+  const [localizeModalities, setLocalizeModalities] = useState([]);
 
   const imageInputRef = useRef(null);
   const textareaRef = useRef(null);
@@ -88,8 +89,14 @@ export default function App() {
 
   useEffect(() => {
     health()
-      .then((data) => setExplainModalities(data.explain_modalities || []))
-      .catch(() => setExplainModalities([]));
+      .then((data) => {
+        setExplainModalities(data.explain_modalities || []);
+        setLocalizeModalities(data.localize_modalities || []);
+      })
+      .catch(() => {
+        setExplainModalities([]);
+        setLocalizeModalities([]);
+      });
   }, []);
 
   function removeAttachment() {
@@ -176,6 +183,17 @@ export default function App() {
         }
       }
 
+      let maskOverlayUrl = null;
+      let localizeError = "";
+      if (localizeModalities.includes(mod)) {
+        try {
+          const loc = await localize(image, mod);
+          maskOverlayUrl = loc.mask_overlay_data_url;
+        } catch (err) {
+          localizeError = err.message;
+        }
+      }
+
       setMessages((prev) => [
         ...prev,
         {
@@ -185,6 +203,8 @@ export default function App() {
           confidence: pred.confidence,
           overlayUrl,
           explainError,
+          maskOverlayUrl,
+          localizeError,
         },
       ]);
     } catch (err) {
@@ -342,6 +362,24 @@ export default function App() {
                   {m.explainError && (
                     <p className="prediction-caption">Heatmap unavailable: {m.explainError}</p>
                   )}
+                  {m.maskOverlayUrl && (
+                    <>
+                      <img
+                        className="message-image unet-overlay"
+                        src={m.maskOverlayUrl}
+                        alt="Predicted lesion mask overlay"
+                      />
+                      <p className="prediction-caption">
+                        Predicted lesion mask (U-Net baseline) — not a radiologist-verified
+                        segmentation.
+                      </p>
+                    </>
+                  )}
+                  {m.localizeError && (
+                    <p className="prediction-caption">
+                      Lesion mask unavailable: {m.localizeError}
+                    </p>
+                  )}
                   <p className="prediction-caption">
                     Research/portfolio model, not validated for real diagnosis. Ask a question
                     below to discuss this result.
@@ -386,6 +424,8 @@ export default function App() {
                 disabled={asking || analyzing}
                 title={`Run the ${selected.short} classifier${
                   explainModalities.includes(modality) ? " with Grad-CAM" : ""
+                }${
+                  localizeModalities.includes(modality) ? " and lesion segmentation" : ""
                 } on this image`}
               >
                 {analyzing ? "Analyzing…" : "Analyze"}

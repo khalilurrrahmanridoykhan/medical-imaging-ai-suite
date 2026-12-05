@@ -26,6 +26,19 @@ export async function explain(file, modality) {
   return res.json();
 }
 
+export async function localize(file, modality) {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("modality", modality);
+
+  const res = await fetch(`${API_BASE}/api/localize`, { method: "POST", body: form });
+  if (!res.ok) {
+    const detail = await res.json().catch(() => ({}));
+    throw new Error(detail.detail || `Localize failed (${res.status})`);
+  }
+  return res.json();
+}
+
 export async function health() {
   const res = await fetch(`${API_BASE}/api/health`);
   if (!res.ok) throw new Error(`Health check failed (${res.status})`);

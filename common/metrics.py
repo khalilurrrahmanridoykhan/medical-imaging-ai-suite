@@ -2,9 +2,47 @@
 matrix alone, so Phase 0 baseline reporting never needs to re-run
 inference: the confusion matrix each train.py already saves is a
 sufficient, reproducible source for everything computed here.
+
+Also includes pixel-level segmentation metrics (Dice, IoU, sensitivity,
+specificity) for Phase 2's lesion-mask localization work.
 """
 
 import math
+
+import numpy as np
+
+
+def segmentation_metrics(pred_binary: np.ndarray, true_binary: np.ndarray) -> dict:
+    """Dice, IoU, pixel sensitivity, and pixel specificity for one
+    predicted mask against its ground truth, both boolean/0-1 arrays of
+    the same shape. A true-empty mask with an empty prediction scores
+    dice=iou=1.0 (correctly found "nothing here"); an empty prediction
+    against a non-empty ground truth scores 0.0, not undefined."""
+    pred = pred_binary.astype(bool)
+    true = true_binary.astype(bool)
+    tp = int(np.logical_and(pred, true).sum())
+    fp = int(np.logical_and(pred, ~true).sum())
+    fn = int(np.logical_and(~pred, true).sum())
+    tn = int(np.logical_and(~pred, ~true).sum())
+
+    if tp + fp + fn == 0:
+        dice, iou = 1.0, 1.0
+    else:
+        dice = 2 * tp / (2 * tp + fp + fn)
+        iou = tp / (tp + fp + fn)
+    sensitivity = tp / (tp + fn) if (tp + fn) else 1.0
+    specificity = tn / (tn + fp) if (tn + fp) else 1.0
+    return {"dice": dice, "iou": iou, "sensitivity": sensitivity, "specificity": specificity}
+
+
+def mean_segmentation_metrics(per_image_metrics: list) -> dict:
+    """Mean of each key across a list of segmentation_metrics() results."""
+    if not per_image_metrics:
+        return {"dice": 0.0, "iou": 0.0, "sensitivity": 0.0, "specificity": 0.0, "n": 0}
+    keys = per_image_metrics[0].keys()
+    means = {k: sum(m[k] for m in per_image_metrics) / len(per_image_metrics) for k in keys}
+    means["n"] = len(per_image_metrics)
+    return means
 
 
 def per_class_metrics(confusion_matrix: list, classes: list) -> dict:

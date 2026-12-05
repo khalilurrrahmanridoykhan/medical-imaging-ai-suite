@@ -4,7 +4,7 @@ Modalities not built yet (see README roadmap) are skipped silently so the
 CLI keeps working as phases land one at a time.
 """
 
-from router.registry import register, register_explain
+from router.registry import register, register_explain, register_localize
 
 
 def register_all() -> None:
@@ -41,6 +41,15 @@ def register_all() -> None:
 
         register("ultrasound", ultrasound_predict)
         register_explain("ultrasound", ultrasound_explain)
+    except ImportError:
+        pass
+
+    try:
+        from localization.ultrasound_unet.infer import segment as ultrasound_segment
+
+        register_localize("ultrasound", ultrasound_segment)
+        # Raises FileNotFoundError at call time, not here, if the U-Net
+        # hasn't been trained yet (python -m localization.ultrasound_unet.train).
     except ImportError:
         pass
 
