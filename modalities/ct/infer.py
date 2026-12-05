@@ -3,7 +3,7 @@
 Input contract: a .npy file containing a single pre-cropped 28x28x28
 nodule-candidate voxel patch (the same format NoduleMNIST3D uses), not an
 arbitrary whole CT scan or slice. Downloads trained weights from Hugging
-Face Hub on first use and exposes predict(path) -> {"label", "confidence"}.
+Face Hub on first use and exposes predict(path) -> {"label", "confidence", "probabilities", "model_version"}.
 """
 
 import json
@@ -57,4 +57,9 @@ def predict(input_path: str) -> dict:
     with torch.no_grad():
         probs = torch.softmax(_model(tensor), dim=1)[0]
     idx = int(probs.argmax())
-    return {"label": _metadata["classes"][idx], "confidence": float(probs[idx])}
+    return {
+        "label": _metadata["classes"][idx],
+        "confidence": float(probs[idx]),
+        "probabilities": dict(zip(_metadata["classes"], (float(p) for p in probs))),
+        "model_version": _metadata.get("model_version", "1.0.0"),
+    }

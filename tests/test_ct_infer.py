@@ -17,6 +17,9 @@ def test_predict_contract(tmp_path, monkeypatch):
 
     result = infer.predict(str(volume_path))
 
-    assert set(result) == {"label", "confidence"}
+    assert set(result) == {"label", "confidence", "probabilities", "model_version"}
     assert result["label"] in infer._metadata["classes"]
     assert 0.0 <= result["confidence"] <= 1.0
+    assert set(result["probabilities"]) == set(infer._metadata["classes"])
+    assert abs(sum(result["probabilities"].values()) - 1.0) < 1e-5
+    assert result["model_version"] == "1.0.0"  # falls back when metadata omits it

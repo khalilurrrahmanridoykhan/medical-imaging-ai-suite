@@ -22,6 +22,8 @@ from torchvision import transforms
 from torchvision.datasets import ImageFolder
 
 from common.device import get_device
+from common.metrics import accuracy_ci_from_confusion, per_class_metrics
+from common.provenance import record, seed_everything
 from modalities.mri.data import CLASSES, download
 from modalities.mri.model import build_model
 
@@ -107,6 +109,7 @@ def main() -> None:
     parser.add_argument("--out", default="modalities/mri/out")
     args = parser.parse_args()
 
+    seed_everything()
     data_root = Path(args.data_dir) if args.data_dir else download()
     device = get_device()
     print(f"Using device: {device}")
@@ -155,6 +158,7 @@ def main() -> None:
     print(f"confusion matrix (rows=true, cols=pred), classes={CLASSES}: {cm}")
 
     metadata = {
+        "model_version": "1.0.0",
         "classes": CLASSES,
         "image_size": IMAGE_SIZE,
         "mean": IMAGENET_MEAN,
@@ -162,6 +166,9 @@ def main() -> None:
         "test_accuracy": test_metrics["accuracy"],
         "test_auroc": test_metrics["auroc"],
         "confusion_matrix": cm,
+        "per_class_metrics": per_class_metrics(cm, CLASSES),
+        "accuracy_ci": accuracy_ci_from_confusion(cm),
+        **record(),
     }
     (out_dir / "metadata.json").write_text(json.dumps(metadata, indent=2))
     print(f"Saved weights and metadata to {out_dir}")

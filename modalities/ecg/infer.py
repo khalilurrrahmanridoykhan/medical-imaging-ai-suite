@@ -5,7 +5,7 @@ heartbeat waveform (the same format the MIT-BIH/Kachuee preprocessing
 uses), not a raw multi-beat ECG strip or an image/DICOM file. Downloads
 trained weights from Hugging Face Hub on first use, unless a copy already
 exists locally in weights/. Exposes
-predict(path) -> {"label": str, "confidence": float}.
+predict(path) -> {"label": str, "confidence": float, "probabilities": dict, "model_version": str}.
 """
 
 import json
@@ -56,4 +56,9 @@ def predict(input_path: str) -> dict:
     with torch.no_grad():
         probs = torch.softmax(_model(tensor), dim=1)[0]
     idx = int(probs.argmax())
-    return {"label": _metadata["classes"][idx], "confidence": float(probs[idx])}
+    return {
+        "label": _metadata["classes"][idx],
+        "confidence": float(probs[idx]),
+        "probabilities": dict(zip(_metadata["classes"], (float(p) for p in probs))),
+        "model_version": _metadata.get("model_version", "1.0.0"),
+    }

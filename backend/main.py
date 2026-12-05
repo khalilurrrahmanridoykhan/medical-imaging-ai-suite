@@ -59,6 +59,8 @@ async def predict(file: UploadFile = File(...), modality: str = Form(...)):
         "modality": modality,
         "label": session.prediction["label"],
         "confidence": session.prediction["confidence"],
+        "probabilities": session.prediction.get("probabilities"),
+        "model_version": session.prediction.get("model_version"),
     }
 
 

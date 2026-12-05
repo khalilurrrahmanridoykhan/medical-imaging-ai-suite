@@ -40,7 +40,9 @@ def test_standalone_chat_forwards_image_to_llm(monkeypatch):
     seen = {}
 
     def fake_chat(messages):
-        seen["messages"] = messages
+        # Snapshot now: `messages` is ChatSession.history itself, which
+        # ask() appends the assistant's reply to right after this returns.
+        seen["messages"] = list(messages)
         return "The image shows a sample."
 
     monkeypatch.setattr("chat.llm.chat", fake_chat)

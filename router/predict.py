@@ -24,7 +24,7 @@ def main() -> None:
         sys.exit(f"Unknown modality '{args.modality}'. Available: {available}")
 
     result = MODALITY_REGISTRY[args.modality](args.input)
-    print(json.dumps({"modality": args.modality, **result}))
+    print(json.dumps({"schema_version": "1.0", "modality": args.modality, **result}))
 
 
 if __name__ == "__main__":

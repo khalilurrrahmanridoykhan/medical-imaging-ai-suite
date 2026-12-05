@@ -87,7 +87,8 @@ python -m router.predict --input sample_xray.png --modality xray
 python -m router.predict --input sample_nodule_patch.npy --modality ct
 ```
 
-Returns JSON: `{"modality": "xray", "label": "Pneumonia", "confidence": 0.93}`.
+Returns JSON: `{"schema_version": "1.0", "modality": "xray", "label": "Pneumonia", "confidence": 0.93,
+"probabilities": {"NORMAL": 0.07, "PNEUMONIA": 0.93}, "model_version": "1.0.0"}`.
 
 **CT input note:** the CT model expects a pre-cropped 28x28x28 nodule-candidate patch as a
 `.npy` file (the same format NoduleMNIST3D uses), not an arbitrary whole CT scan or slice.
@@ -205,6 +206,18 @@ is not actually a public model repo under this account, so a fresh container can
 download from it. This only affects a from-scratch deployment with no local `weights/`
 folder; the CLI and the local web UI above are unaffected since those weight files are
 already present in this repo's `weights/` directory.
+
+## Reliability roadmap
+
+A longer-term research roadmap (explainability, localization, calibration, evidence-grounded
+LLM chat) lives in [docs/Explainable_Reliability_Aware_Medical_AI_Roadmap_BN.docx](docs/Explainable_Reliability_Aware_Medical_AI_Roadmap_BN.docx)
+(Bangla). Its Phase 0 (baseline freeze & reproducibility) is done: see
+[docs/BASELINE_REPORT.md](docs/BASELINE_REPORT.md) for per-class precision/recall/specificity
+and 95% confidence intervals on every model, derived straight from each model's saved confusion
+matrix via `python -m scripts.baseline_report`. Each `train.py` now also seeds its run
+(`common/provenance.seed_everything`) and records git commit, package versions, and a model
+version into `metadata.json`; `predict()` additively returns `probabilities` and `model_version`
+alongside `label`/`confidence`.
 
 ## Status / Roadmap
 
